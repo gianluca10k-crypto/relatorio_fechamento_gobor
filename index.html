@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Fechamento GOBOR - JAN/26</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .chart-container { position: relative; height: 300px; width: 100%; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .header-gradient { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); }
+        .text-gobor { color: #ef4444; font-weight: 800; }
+        th.sortable { cursor: pointer; transition: background 0.2s; }
+        th.sortable:hover { background-color: #f1f5f9; }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-900 text-[13px]">
+
+    <header class="header-gradient text-white p-6 shadow-xl sticky top-0 z-50">
+        <div class="container mx-auto flex flex-col md:flex-row justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-black tracking-tight uppercase">
+                    Sistema de fechamento e premiações JAN-26 <span class="text-gobor">GOBOR</span>
+                </h1>
+                <p class="text-xs opacity-60 uppercase tracking-widest mt-1">Painel Analítico de Logística</p>
+            </div>
+            <div class="mt-4 md:mt-0 flex items-center gap-6">
+                <div class="text-right">
+                    <p class="text-[10px] uppercase opacity-50">Frota Analisada</p>
+                    <p class="text-xl font-bold" id="totalCount">0</p>
+                </div>
+                <div class="h-12 w-px bg-white/20"></div>
+                <i class="fas fa-file-invoice-dollar text-3xl text-blue-400"></i>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-8">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <p class="text-slate-400 text-[10px] font-bold uppercase">Faturamento Manifesto</p>
+                <h2 class="text-xl font-black text-slate-800" id="kpiFat">R$ 0,00</h2>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <p class="text-slate-400 text-[10px] font-bold uppercase">Valor CTRB Total</p>
+                <h2 class="text-xl font-black text-blue-600" id="kpiCTRB">R$ 0,00</h2>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <p class="text-slate-400 text-[10px] font-bold uppercase">Distância Total</p>
+                <h2 class="text-xl font-black text-slate-800" id="kpiKM">0 KM</h2>
+            </div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <p class="text-slate-400 text-[10px] font-bold uppercase">Bonificações JAN/26</p>
+                <h2 class="text-xl font-black text-green-600" id="kpiPremio">R$ 0,00</h2>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 text-center">
+                <h3 class="text-sm font-bold text-slate-500 uppercase mb-4 tracking-tighter">Ranking Top 10 Faturamento</h3>
+                <div class="chart-container">
+                    <canvas id="chartFat"></canvas>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 text-center">
+                <h3 class="text-sm font-bold text-slate-500 uppercase mb-4 tracking-tighter">Composição da Frota</h3>
+                <div class="chart-container">
+                    <canvas id="chartFrota"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-3 bg-slate-50 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3">
+                <h3 class="font-bold text-slate-700 ml-2 uppercase">Detalhamento por Motorista</h3>
+                
+                <div class="flex flex-wrap items-center gap-3">
+                    <select id="filterFat" onchange="globalFilter()" class="px-3 py-2 text-xs rounded-lg border border-slate-200 outline-none bg-white focus:ring-2 focus:ring-blue-500">
+                        <option value="todos">Todas as Faixas</option>
+                        <option value="alto">Faturamento > 80k</option>
+                        <option value="medio">50k a 80k</option>
+                        <option value="baixo">< 50k</option>
+                    </select>
+
+                    <select id="filterVeiculo" onchange="globalFilter()" class="px-3 py-2 text-xs rounded-lg border border-slate-200 outline-none bg-white focus:ring-2 focus:ring-blue-500">
+                        <option value="">Todos os Tipos</option>
+                        <option value="LS">LS</option>
+                        <option value="4 eixos">4 eixos</option>
+                        <option value="Bitrem/rodo">Bitrem</option>
+                    </select>
+
+                    <div class="relative w-64">
+                        <i class="fas fa-search absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                        <input type="text" id="searchTable" oninput="globalFilter()" placeholder="Filtrar motorista na tabela..." 
+                               class="w-full pl-9 pr-4 py-2 text-xs rounded-lg border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <button onclick="clearFilters()" class="text-slate-400 hover:text-red-500 p-2" title="Limpar Filtros">
+                        <i class="fas fa-times-circle text-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto custom-scrollbar max-h-[600px]">
+                <table class="w-full text-left" id="mainTable">
+                    <thead class="bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                        <tr class="text-[10px] font-black text-slate-400 uppercase tracking-tighter">
+                            <th class="px-6 py-4 text-slate-600 sortable" onclick="sortTable('nome')">Motorista <i class="fas fa-sort ml-1 opacity-30"></i></th>
+                            <th class="px-6 py-4">Equip.</th>
+                            <th class="px-6 py-4 text-right sortable" onclick="sortTable('fat')">Faturamento <i class="fas fa-sort ml-1 opacity-30"></i></th>
+                            <th class="px-6 py-4 text-right bg-blue-50/30 sortable" onclick="sortTable('ctrb')">Valor CTRB <i class="fas fa-sort ml-1 opacity-30"></i></th>
+                            <th class="px-6 py-4 text-center sortable" onclick="sortTable('media')">Média Veíc. <i class="fas fa-sort ml-1 opacity-30"></i></th>
+                            <th class="px-6 py-4 text-center bg-slate-100/30 sortable" onclick="sortTable('peso')">Média Peso <i class="fas fa-sort ml-1 opacity-30"></i></th>
+                            <th class="px-6 py-4 text-right sortable" onclick="sortTable('km')">Km Rodado <i class="fas fa-sort ml-1 opacity-30"></i></th>
+                            <th class="px-6 py-4 text-right sortable" onclick="sortTable('premio')">Total Prêmio <i class="fas fa-sort ml-1 opacity-30"></i></th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-50">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const originalData = [
+            {"nome": "ADEILDO FRANCISCO DOS SANTOS", "tipo": "LS", "fat": 45447.99, "ctrb": 38689.00, "km": 6129, "media": 2.54, "peso": 25014, "premio": 700.00},
+            {"nome": "AGLAILTON PEREIRA DE SOUSA", "tipo": "LS", "fat": 35872.60, "ctrb": 29826.70, "km": 4689, "media": 2.68, "peso": 30044, "premio": 200.00},
+            {"nome": "AILTON JESUS SUCI", "tipo": "LS", "fat": 49846.65, "ctrb": 38010.10, "km": 8281, "media": 2.69, "peso": 22658, "premio": 800.00},
+            {"nome": "ALBERTO BOMKOSKI", "tipo": "LS", "fat": 14843.08, "ctrb": 0, "km": 2932, "media": 2.59, "peso": 30745, "premio": 0},
+            {"nome": "ALEXANDRE SIMIAO MESSIAS", "tipo": "4 eixos", "fat": 44082.27, "ctrb": 31382.00, "km": 4933, "media": 2.45, "peso": 33957, "premio": 200.00},
+            {"nome": "ANDERSON CLAUDIO CARVALHO", "tipo": "4 eixos", "fat": 72109.36, "ctrb": 53524.00, "km": 10178, "media": 2.51, "peso": 32340, "premio": 1800.00},
+            {"nome": "ANDERSON LUIS ANTONIETE DA SILVA", "tipo": "4 eixos", "fat": 86677.26, "ctrb": 48284.50, "km": 10662, "media": 2.57, "peso": 14927, "premio": 500.00},
+            {"nome": "ANDERSON MIGUEL DA SILVA", "tipo": "LS", "fat": 48928.30, "ctrb": 40871.00, "km": 7935, "media": 2.27, "peso": 33980, "premio": 200.00},
+            {"nome": "ANDRE APARECIDO DE PAULA QUERINO", "tipo": "LS", "fat": 37201.46, "ctrb": 28998.80, "km": 6099, "media": 2.70, "peso": 28225, "premio": 500.00},
+            {"nome": "APARECIDO CARDOSO DE OLIVEIRA", "tipo": "LS", "fat": 92251.15, "ctrb": 49450.00, "km": 8272, "media": 2.15, "peso": 23569, "premio": 700.00},
+            {"nome": "ARIEL SIQUEIRA POLIDORO", "tipo": "4 eixos", "fat": 84241.76, "ctrb": 56415.00, "km": 7469, "media": 2.19, "peso": 31553, "premio": 1700.00},
+            {"nome": "CARLOS PIMENTEL", "tipo": "4 eixos", "fat": 16532.96, "ctrb": 11660.00, "km": 1089, "media": 0, "peso": 27002, "premio": 0},
+            {"nome": "CARLOS ROBERTO MACHADO", "tipo": "4 eixos", "fat": 69989.60, "ctrb": 48116.50, "km": 7117, "media": 2.09, "peso": 35456, "premio": 700.00},
+            {"nome": "CHRISTYAN FELIPE DOS SANTOS PADILHA", "tipo": "LS", "fat": 55514.35, "ctrb": 38017.00, "km": 6458, "media": 2.37, "peso": 22233, "premio": 200.00},
+            {"nome": "CLAUDIO FARIA PERES", "tipo": "4 eixos", "fat": 17820.00, "ctrb": 16230.00, "km": 2897, "media": 0, "peso": 39600, "premio": 200.00},
+            {"nome": "CLAUDIO OLIVEIRA", "tipo": "LS", "fat": 18174.27, "ctrb": 15590.00, "km": 2733, "media": 2.28, "peso": 28532, "premio": 200.00},
+            {"nome": "CRISTIAN SOARES KAMPA", "tipo": "4 eixos", "fat": 43528.66, "ctrb": 32132.00, "km": 9001, "media": 2.01, "peso": 34550, "premio": 0},
+            {"nome": "DEAN MARCIO DE OLIVEIRA", "tipo": "4 eixos", "fat": 9021.60, "ctrb": 9907.50, "km": 1566, "media": 0, "peso": 34830, "premio": 0},
+            {"nome": "EDIVALTER JOSUEL CASTRO DOS SANTOS", "tipo": "4 eixos", "fat": 56626.80, "ctrb": 47705.00, "km": 8262, "media": 2.47, "peso": 31295, "premio": 1300.00},
+            {"nome": "EDUARDO MAGALHAES", "tipo": "4 eixos", "fat": 36096.44, "ctrb": 41021.00, "km": 7169, "media": 2.34, "peso": 36550, "premio": 800.00},
+            {"nome": "ESMAEL PINTO FERREIRA", "tipo": "4 eixos", "fat": 57937.13, "ctrb": 41155.00, "km": 6842, "media": 2.10, "peso": 30480, "premio": 0},
+            {"nome": "EZEQUIEL VIEIRA MOREIRA", "tipo": "LS", "fat": 64672.22, "ctrb": 15006.91, "km": 5376, "media": 1.86, "peso": 21613, "premio": 200.00},
+            {"nome": "FABIANO ALVES", "tipo": "LS", "fat": 29121.92, "ctrb": 15660.00, "km": 4755, "media": 2.06, "peso": 29272, "premio": 0},
+            {"nome": "GILDO DE LIMA", "tipo": "LS", "fat": 12603.32, "ctrb": 10667.50, "km": 2732, "media": 2.74, "peso": 35667, "premio": 0},
+            {"nome": "GONCALO APARECIDO DE ARRUDA", "tipo": "Bitrem/rodo", "fat": 56964.90, "ctrb": 58712.40, "km": 6042, "media": 2.04, "peso": 27667, "premio": 0},
+            {"nome": "GRACIANO SIQUEIRA DE LIMA", "tipo": "LS", "fat": 51472.90, "ctrb": 41415.50, "km": 8650, "media": 3.00, "peso": 14109, "premio": 800.00},
+            {"nome": "GUMERCINDO BARBOSA DE PAULA", "tipo": "LS", "fat": 82881.67, "ctrb": 49449.50, "km": 9141, "media": 2.17, "peso": 31626, "premio": 500.00},
+            {"nome": "ITALO BRUNO DE LIMA MELO", "tipo": "LS", "fat": 8529.55, "ctrb": 5200.00, "km": 624, "media": 0, "peso": 30190, "premio": 0},
+            {"nome": "JAIR DOS SANTOS DE ARAUJO", "tipo": "LS", "fat": 8969.60, "ctrb": 0, "km": 1625, "media": 0, "peso": 29976, "premio": 0},
+            {"nome": "JOAO BENEVENUTO FURLAN", "tipo": "LS", "fat": 62025.10, "ctrb": 45361.00, "km": 7375, "media": 2.25, "peso": 29153, "premio": 500.00},
+            {"nome": "JOEL HENRIQUE COX ALEXANDRE", "tipo": "LS", "fat": 49177.00, "ctrb": 39533.00, "km": 6190, "media": 2.15, "peso": 28687, "premio": 200.00},
+            {"nome": "JULIANO PURKOT", "tipo": "LS", "fat": 39513.56, "ctrb": 21426.00, "km": 6168, "media": 2.51, "peso": 22129, "premio": 300.00},
+            {"nome": "LEANDRO CHELA", "tipo": "LS", "fat": 47898.22, "ctrb": 27187.50, "km": 5566, "media": 2.38, "peso": 26829, "premio": 800.00},
+            {"nome": "LEANDRO MAGALHAES", "tipo": "LS", "fat": 55548.12, "ctrb": 40736.00, "km": 6634, "media": 2.79, "peso": 21941, "premio": 800.00},
+            {"nome": "LEOCADIO SILVEIRA", "tipo": "4 eixos", "fat": 59140.38, "ctrb": 53516.50, "km": 8559, "media": 2.07, "peso": 30668, "premio": 1200.00},
+            {"nome": "LUIS CARLOS KOLLARITSCH", "tipo": "4 eixos", "fat": 84776.64, "ctrb": 33382.00, "km": 7194, "media": 2.24, "peso": 33990, "premio": 300.00},
+            {"nome": "LUIZ ANTONIO ZANIN", "tipo": "4 eixos", "fat": 36454.60, "ctrb": 27476.00, "km": 5212, "media": 2.41, "peso": 27569, "premio": 700.00},
+            {"nome": "LUIZ CARLOS DE OLIVEIRA", "tipo": "4 eixos", "fat": 41272.14, "ctrb": 31190.45, "km": 4983, "media": 2.05, "peso": 39226, "premio": 200.00},
+            {"nome": "LUIZ DAGNO MACHADO DA SILVA", "tipo": "LS", "fat": 50277.67, "ctrb": 38864.00, "km": 6564, "media": 2.25, "peso": 24908, "premio": 200.00},
+            {"nome": "MARCOS ANTONIO RIBEIRO", "tipo": "LS", "fat": 43020.47, "ctrb": 42943.80, "km": 5752, "media": 2.22, "peso": 30426, "premio": 500.00},
+            {"nome": "MARCOS ROBERTO PIO TEIXEIRA", "tipo": "LS", "fat": 63473.28, "ctrb": 45340.00, "km": 8857, "media": 2.16, "peso": 36420, "premio": 800.00},
+            {"nome": "MARLENE SANTOS FIALHO", "tipo": "LS", "fat": 80929.54, "ctrb": 50870.00, "km": 8744, "media": 2.41, "peso": 25926, "premio": 1800.00},
+            {"nome": "MATEUS DA SILVA REIS", "tipo": "LS", "fat": 45245.44, "ctrb": 27660.00, "km": 5468, "media": 2.01, "peso": 20819, "premio": 0},
+            {"nome": "MURILO RICARDO MOTTIM", "tipo": "4 eixos", "fat": 49404.74, "ctrb": 42852.00, "km": 6429, "media": 2.02, "peso": 36795, "premio": 500.00},
+            {"nome": "NELSON PRZEPIURA DOS SANTOS", "tipo": "LS", "fat": 81697.92, "ctrb": 46848.20, "km": 8915, "media": 2.56, "peso": 12958, "premio": 500.00},
+            {"nome": "NERCIO RIBEIRO", "tipo": "LS", "fat": 45245.44, "ctrb": 29840.00, "km": 4627, "media": 2.28, "peso": 25104, "premio": 0},
+            {"nome": "NIOVALDO LUCAS", "tipo": "4 eixos", "fat": 13097.98, "ctrb": 0, "km": 2629, "media": 2.96, "peso": 27002, "premio": 0},
+            {"nome": "ODIRLEY CEZARINO DA SILVA", "tipo": "LS", "fat": 48096.40, "ctrb": 37840.00, "km": 5722, "media": 2.32, "peso": 32470, "premio": 0},
+            {"nome": "OSNI DE OLIVEIRA", "tipo": "LS", "fat": 32227.60, "ctrb": 39174.00, "km": 4930, "media": 2.67, "peso": 35250, "premio": 0},
+            {"nome": "PALISMARCIA PEREIRA", "tipo": "LS", "fat": 64169.31, "ctrb": 34030.00, "km": 6601, "media": 2.12, "peso": 27422, "premio": 300.00},
+            {"nome": "PAULA DA LUZ RIBEIRO", "tipo": "LS", "fat": 44629.23, "ctrb": 41470.40, "km": 10783, "media": 2.70, "peso": 23658, "premio": 700.00},
+            {"nome": "RAFAEL ANTONIO REGULA", "tipo": "LS", "fat": 13800.33, "ctrb": 0, "km": 3742, "media": 0, "peso": 31802, "premio": 0},
+            {"nome": "RICARDO ALENCAR NEPOMUCENO", "tipo": "LS", "fat": 26722.85, "ctrb": 13930.00, "km": 3524, "media": 2.08, "peso": 30190, "premio": 0},
+            {"nome": "RODINEI BELINI", "tipo": "LS", "fat": 14013.31, "ctrb": 0, "km": 2014, "media": 0, "peso": 28040, "premio": 200.00},
+            {"nome": "RODRIGO SOARES KAMPA", "tipo": "4 eixos", "fat": 41315.69, "ctrb": 31330.00, "km": 5156, "media": 2.36, "peso": 27454, "premio": 500.00},
+            {"nome": "RONALDO RUTZ GABRIEL DE OLIVEIRA", "tipo": "LS", "fat": 27716.96, "ctrb": 19580.00, "km": 2933, "media": 2.38, "peso": 25254, "premio": 200.00},
+            {"nome": "ROSELI ALVES DA SILVA", "tipo": "LS", "fat": 47264.64, "ctrb": 36133.30, "km": 6996, "media": 2.05, "peso": 27629, "premio": 0},
+            {"nome": "SANDRO JOSE GONCALVES ELEUTERIO", "tipo": "LS", "fat": 17059.10, "ctrb": 4500.00, "km": 467, "media": 0, "peso": 29976, "premio": 0},
+            {"nome": "THIAGO PADILHA", "tipo": "LS", "fat": 22235.46, "ctrb": 16800.00, "km": 2179, "media": 2.07, "peso": 27592, "premio": 200.00},
+            {"nome": "UARLE ALVES DE FREITAS", "tipo": "LS", "fat": 45019.95, "ctrb": 33578.00, "km": 4338, "media": 2.63, "peso": 20109, "premio": 0},
+            {"nome": "VAGNER RUBIM CUNHA", "tipo": "LS", "fat": 36067.81, "ctrb": 30658.90, "km": 6027, "media": 2.49, "peso": 22802, "premio": 300.00},
+            {"nome": "VANDERLEI BUKALONSKI", "tipo": "4 eixos", "fat": 97537.20, "ctrb": 58474.90, "km": 12205, "media": 2.14, "peso": 33237, "premio": 1500.00}
+        ];
+
+        let currentData = [...originalData];
+        let sortConfig = { key: 'fat', direction: 'desc' };
+        let chartFat, chartFrota;
+
+        const fMoeda = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        const fNum = v => v.toLocaleString('pt-BR');
+
+        function sortTable(key) {
+            if (sortConfig.key === key) {
+                sortConfig.direction = sortConfig.direction === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortConfig.key = key;
+                sortConfig.direction = 'desc';
+            }
+
+            currentData.sort((a, b) => {
+                let valA = a[key];
+                let valB = b[key];
+                if (typeof valA === 'string') {
+                    return sortConfig.direction === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
+                } else {
+                    return sortConfig.direction === 'asc' ? valA - valB : valB - valA;
+                }
+            });
+
+            updateDashboard(currentData);
+            updateSortIcons(key);
+        }
+
+        function updateSortIcons(activeKey) {
+            document.querySelectorAll('th i').forEach(icon => icon.className = 'fas fa-sort ml-1 opacity-30');
+            const th = document.querySelector(`th[onclick*="'${activeKey}'"] i`);
+            if (th) {
+                th.className = sortConfig.direction === 'asc' ? 'fas fa-sort-up ml-1 text-blue-500 opacity-100' : 'fas fa-sort-down ml-1 text-blue-500 opacity-100';
+            }
+        }
+
+        function updateDashboard(filteredData) {
+            const body = document.getElementById('tableBody');
+            body.innerHTML = filteredData.map(m => `
+                <tr class="hover:bg-blue-50/50 transition-colors">
+                    <td class="px-6 py-4 font-bold text-slate-700">${m.nome}</td>
+                    <td class="px-6 py-4"><span class="text-[10px] bg-slate-100 px-2 py-1 rounded text-slate-500 font-bold uppercase">${m.tipo}</span></td>
+                    <td class="px-6 py-4 text-right font-mono">${fMoeda(m.fat)}</td>
+                    <td class="px-6 py-4 text-right font-mono text-blue-600 bg-blue-50/20">${fMoeda(m.ctrb)}</td>
+                    <td class="px-6 py-4 text-center font-bold">${m.media > 0 ? m.media.toFixed(2) : '-'}</td>
+                    <td class="px-6 py-4 text-center font-bold bg-slate-100/30">${fNum(m.peso)} kg</td>
+                    <td class="px-6 py-4 text-right">${fNum(m.km)}</td>
+                    <td class="px-6 py-4 text-right font-bold text-green-600">${fMoeda(m.premio)}</td>
+                </tr>
+            `).join('');
+
+            const totalFat = filteredData.reduce((a, b) => a + b.fat, 0);
+            const totalCTRB = filteredData.reduce((a, b) => a + b.ctrb, 0);
+            const totalKM = filteredData.reduce((a, b) => a + b.km, 0);
+            const totalPremio = filteredData.reduce((a, b) => a + b.premio, 0);
+
+            document.getElementById('kpiFat').innerText = fMoeda(totalFat);
+            document.getElementById('kpiCTRB').innerText = fMoeda(totalCTRB);
+            document.getElementById('kpiKM').innerText = fNum(totalKM) + " KM";
+            document.getElementById('kpiPremio').innerText = fMoeda(totalPremio);
+            document.getElementById('totalCount').innerText = filteredData.length;
+
+            updateCharts(filteredData);
+        }
+
+        function updateCharts(filteredData) {
+            const top10 = [...filteredData].sort((a,b) => b.fat - a.fat).slice(0, 10);
+            if(chartFat) chartFat.destroy();
+            chartFat = new Chart(document.getElementById('chartFat'), {
+                type: 'bar',
+                data: {
+                    labels: top10.map(m => m.nome.split(' ')[0]),
+                    datasets: [{ label: 'Faturamento R$', data: top10.map(m => m.fat), backgroundColor: '#3b82f6', borderRadius: 4 }]
+                },
+                options: { maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            const tipos = filteredData.reduce((acc, c) => { acc[c.tipo] = (acc[c.tipo] || 0) + 1; return acc; }, {});
+            if(chartFrota) chartFrota.destroy();
+            chartFrota = new Chart(document.getElementById('chartFrota'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(tipos),
+                    datasets: [{ data: Object.values(tipos), backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'] }]
+                },
+                options: { maintainAspectRatio: false }
+            });
+        }
+
+        function globalFilter() {
+            const searchVal = document.getElementById('searchTable').value.toLowerCase();
+            const equip = document.getElementById('filterVeiculo').value;
+            const fatRange = document.getElementById('filterFat').value;
+
+            currentData = originalData.filter(m => {
+                const matchSearch = m.nome.toLowerCase().includes(searchVal);
+                const matchEquip = equip === "" || m.tipo === equip;
+                let matchFat = true;
+                if (fatRange === 'alto') matchFat = m.fat > 80000;
+                else if (fatRange === 'medio') matchFat = m.fat >= 50000 && m.fat <= 80000;
+                else if (fatRange === 'baixo') matchFat = m.fat < 50000;
+                return matchSearch && matchEquip && matchFat;
+            });
+
+            if (sortConfig.key) {
+                const key = sortConfig.key;
+                currentData.sort((a, b) => {
+                    let valA = a[key], valB = b[key];
+                    return sortConfig.direction === 'asc' ? valA - valB : valB - valA;
+                });
+            }
+            updateDashboard(currentData);
+        }
+
+        function clearFilters() {
+            document.getElementById('searchTable').value = "";
+            document.getElementById('filterVeiculo').value = "";
+            document.getElementById('filterFat').value = "todos";
+            currentData = [...originalData];
+            sortTable('fat');
+        }
+
+        // Inicia
+        sortTable('fat');
+    </script>
+</body>
+</html>
